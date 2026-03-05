@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>n8n Workflow Visualizer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #ff6d5a;
+            --primary-dark: #e85a48;
+            --secondary: #722ed1;
+            --success: #52c41a;
+            --warning: #faad14;
+            --error: #ff4d4f;
+            --info: #1890ff;
+            --bg: #0d0d0d;
+            --bg-secondary: #1a1a1a;
+            --bg-tertiary: #262626;
+            --text: #ffffff;
+            --text-secondary: #a0a0a0;
+            --border: #333333;
+            --node-trigger: #ff6d5a;
+            --node-action: #722ed1;
+            --node-logic: #1890ff;
+            --node-transform: #52c41a;
+            --node-integration: #faad14;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Header */
+        .header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1000;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 1.2rem;
+        }
+
+        .logo-text {
+            font-size: 1.25rem;
+            font-weight: 600;
+        }
+
+        .logo-text span {
+            color: var(--primary);
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+            font-size: 0.875rem;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--primary-dark);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--primary);
+        }
+
+        /* Main Layout */
+        .main-container {
+            display: grid;
+            grid-template-columns: 400px 1fr 350px;
+            height: calc(100vh - 73px);
+            margin-top: 73px;
+        }
+
+        /* Input Panel */
+        .input-panel {
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-header .icon {
+            font-size: 1.2rem;
+        }
+
+        .input-content {
+            padding: 20px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .drop-zone {
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            margin-bottom: 16px;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .drop-zone:hover,
+        .drop-zone.dragover {
+            border-color: var(--primary);
+            background: rgba(255, 109, 90, 0.1);
+        }
+
+        .drop-zone-icon {
+            font-size: 2.5rem;
+            margin-bottom: 12px;
+        }
+
+        .drop-zone h3 {
+            font-size: 1rem;
+            margin-bottom: 8px;
+        }
+
+        .drop-zone p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+        }
+
+        .json-input {
+            flex: 1;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: var(--text);
+            resize: none;
+            line-height: 1.6;
+        }
+
+        .json-input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .json-input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .input-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .input-actions .btn {
+            flex: 1;
+        }
+
+        /* Canvas Area */
+        .canvas-area {
+            background: var(--bg);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .canvas-grid {
+            position: absolute;
+            inset: 0;
+            background-image:
+                radial-gradient(circle, var(--border) 1px, transparent 1px);
+            background-size: 20px 20px;
+            opacity: 0.5;
+        }
+
+        .canvas {
+            position: absolute;
+            inset: 0;
+            overflow: auto;
+        }
+
+        .workflow-container {
+            position: relative;
+            min-width: 100%;
+            min-height: 100%;
+            padding: 60px;
+        }
+
+        .svg-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .connection-line {
+            fill: none;
+            stroke: var(--border);
+            stroke-width: 2;
+            transition: stroke 0.3s;
+        }
+
+        .connection-line.highlighted {
+            stroke: var(--primary);
+            stroke-width: 3;
+        }
+
+        .connection-line.error {
+            stroke: var(--error);
+            stroke-dasharray: 5, 5;
+        }
+
+        /* Nodes */
+        .node {
+            position: absolute;
+            background: var(--bg-secondary);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            min-width: 200px;
+            cursor: move;
+            transition: all 0.2s;
+            z-index: 10;
+        }
+
+        .node:hover {
+            border-color: var(--primary);
+            transform: scale(1.02);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        .node.selected {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(255, 109, 90, 0.3);
+        }
+
+        .node.has-issue {
+            border-color: var(--warning);
+            box-shadow: 0 0 0 3px rgba(250, 173, 20, 0.3);
+        }
+
+        .node.has-error {
+            border-color: var(--error);
+            box-shadow: 0 0 0 3px rgba(255, 77, 79, 0.3);
+        }
+
+        .node-type-indicator {
+            position: absolute;
+            top: -1px;
+            left: -1px;
+            right: -1px;
+            height: 4px;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .node.trigger .node-type-indicator { background: var(--node-trigger); }
+        .node.action .node-type-indicator { background: var(--node-action); }
+        .node.logic .node-type-indicator { background: var(--node-logic); }
+        .node.transform .node-type-indicator { background: var(--node-transform); }
+        .node.integration .node-type-indicator { background: var(--node-integration); }
+
+        .node-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .node-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1rem;
+            background: var(--bg-tertiary);
+        }
+
+        .node-title {
+            font-weight: 600;
+            font-size: 0.9rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .node-type {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .node-ports {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 12px;
+        }
+
+        .port {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--border);
+            border: 2px solid var(--bg-secondary);
+            transition: all 0.2s;
+        }
+
+        .port:hover {
+            transform: scale(1.3);
+            background: var(--primary);
+        }
+
+        .port.input { margin-left: -6px; }
+        .port.output { margin-right: -6px; }
+
+        .issue-badge {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            width: 20px;
+            height: 20px;
+            background: var(--warning);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        /* Details Panel */
+        .details-panel {
+            background: var(--bg-secondary);
+            border-left: 1px solid var(--border);
+            overflow-y: auto;
+        }
+
+        .details-content {
+            padding: 20px;
+        }
+
+        .detail-section {
+            margin-bottom: 24px;
+        }
+
+        .detail-section h4 {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            margin-bottom: 12px;
+        }
+
+        .detail-item {
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+        }
+
+        .detail-item label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .detail-item span {
+            font-size: 0.875rem;
+            word-break: break-all;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .stat-card {
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        /* Issues List */
+        .issues-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .issue-item {
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+            border-left: 3px solid var(--warning);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .issue-item:hover {
+            background: rgba(255, 109, 90, 0.1);
+        }
+
+        .issue-item.error {
+            border-left-color: var(--error);
+        }
+
+        .issue-item-title {
+            font-weight: 500;
+            font-size: 0.875rem;
+            margin-bottom: 4px;
+        }
+
+        .issue-item-desc {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        /* Empty States */
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .empty-state h3 {
+            font-size: 1.25rem;
+            margin-bottom: 8px;
+        }
+
+        .empty-state p {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        /* Zoom Controls */
+        .zoom-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 8px;
+            z-index: 100;
+        }
+
+        .zoom-btn {
+            width: 40px;
+            height: 40px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: all 0.2s;
+        }
+
+        .zoom-btn:hover {
+            background: var(--bg-tertiary);
+            border-color: var(--primary);
+        }
+
+        .zoom-level {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0 16px;
+            display: flex;
+            align-items: center;
+            font-size: 0.875rem;
+        }
+
+        /* Node Icons */
+        .node-icon.webhook { background: linear-gradient(135deg, #ff6d5a, #ff9a8b); }
+        .node-icon.http { background: linear-gradient(135deg, #722ed1, #9c4dff); }
+        .node-icon.code { background: linear-gradient(135deg, #1890ff, #40a9ff); }
+        .node-icon.set { background: linear-gradient(135deg, #52c41a, #73d13d); }
+        .node-icon.if { background: linear-gradient(135deg, #faad14, #ffc53d); }
+        .node-icon.default { background: linear-gradient(135deg, #666, #888); }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-secondary);
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .main-container {
+                grid-template-columns: 350px 1fr 300px;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .main-container {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr auto;
+            }
+
+            .input-panel, .details-panel {
+                max-height: 300px;
+            }
+        }
+
+        /* Animations */
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .loading .node {
+            animation: pulse 1.5s infinite;
+        }
+
+        /* Tooltip */
+        .tooltip {
+            position: absolute;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 0.75rem;
+            z-index: 1000;
+            pointer-events: none;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="logo">
+            <div class="logo-icon">n8n</div>
+            <div class="logo-text"><span>n8n</span> Workflow Visualizer</div>
+        </div>
+        <div class="header-actions">
+            <button class="btn btn-secondary" onclick="loadSampleWorkflow()">Load Sample</button>
+            <button class="btn btn-secondary" onclick="exportVisualization()">Export PNG</button>
+            <button class="btn btn-primary" onclick="clearAll()">Clear All</button>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="main-container">
+        <!-- Input Panel -->
+        <div class="input-panel">
+            <div class="panel-header">
+                <span class="icon">📋</span>
+                Workflow JSON Input
+            </div>
+            <div class="input-content">
+                <div class="drop-zone" id="dropZone">
+                    <div class="drop-zone-icon">📁</div>
+                    <h3>Drop n8n JSON file here</h3>
+                    <p>or click to browse</p>
+                    <input type="file" id="fileInput" accept=".json" style="display: none;">
+                </div>
+                <textarea class="json-input" id="jsonInput" placeholder='Paste your n8n workflow JSON here...
+
+Example:
+{
+  "nodes": [
+    {
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "position": [250, 300]
+    }
+  ],
+  "connections": {}
+}'></textarea>
+                <div class="input-actions">
+                    <button class="btn btn-secondary" onclick="formatJson()">Format</button>
+                    <button class="btn btn-primary" onclick="visualize()">Visualize</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Canvas Area -->
+        <div class="canvas-area">
+            <div class="canvas-grid"></div>
+            <div class="canvas" id="canvas">
+                <div class="workflow-container" id="workflowContainer">
+                    <svg class="svg-layer" id="svgLayer"></svg>
+                    <div class="empty-state" id="emptyState">
+                        <div class="empty-state-icon">🔗</div>
+                        <h3>No Workflow Loaded</h3>
+                        <p>Paste your n8n workflow JSON or drop a file to visualize</p>
+                    </div>
+                </div>
+            </div>
+            <div class="zoom-controls">
+                <button class="zoom-btn" onclick="zoomOut()">−</button>
+                <div class="zoom-level" id="zoomLevel">100%</div>
+                <button class="zoom-btn" onclick="zoomIn()">+</button>
+                <button class="zoom-btn" onclick="resetZoom()">⟲</button>
+            </div>
+        </div>
+
+        <!-- Details Panel -->
+        <div class="details-panel">
+            <div class="panel-header">
+                <span class="icon">📊</span>
+                Workflow Details
+            </div>
+            <div class="details-content" id="detailsContent">
+                <div class="empty-state">
+                    <div class="empty-state-icon">📈</div>
+                    <h3>No Data</h3>
+                    <p>Visualize a workflow to see details</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let workflowData = null;
+        let nodes = [];
+        let connections = [];
+        let issues = [];
+        let selectedNode = null;
+        let zoom = 1;
+        let nodePositions = {};
+
+        // Node type categories
+        const nodeCategories = {
+            trigger: ['webhook', 'trigger', 'schedule', 'cron', 'manual', 'start'],
+            action: ['httpRequest', 'http', 'request', 'send', 'email', 'slack', 'discord'],
+            logic: ['if', 'switch', 'merge', 'split', 'filter', 'loop', 'foreach'],
+            transform: ['set', 'code', 'function', 'editFields', 'move', 'rename'],
+            integration: ['google', 'sheets', 'drive', 'notion', 'airtable', 'hubspot', 'salesforce']
+        };
+
+        // Node icons
+        const nodeIcons = {
+            'n8n-nodes-base.webhook': '🔗',
+            'n8n-nodes-base.httpRequest': '🌐',
+            'n8n-nodes-base.code': '💻',
+            'n8n-nodes-base.set': '📝',
+            'n8n-nodes-base.if': '❓',
+            'n8n-nodes-base.switch': '🔀',
+            'n8n-nodes-base.merge': '🔀',
+            'n8n-nodes-base.split': '✂️',
+            'n8n-nodes-base.filter': '🔍',
+            'n8n-nodes-base.scheduleTrigger': '⏰',
+            'n8n-nodes-base.manualTrigger': '▶️',
+            'n8n-nodes-base.start': '🚀',
+            'n8n-nodes-base.emailSend': '📧',
+            'n8n-nodes-base.slack': '💬',
+            'n8n-nodes-base.googleSheets': '📊',
+            'n8n-nodes-base.googleDrive': '📁',
+            'n8n-nodes-base.notion': '📓',
+            'n8n-nodes-base.hubspot': '🏢',
+            'n8n-nodes-base.openAi': '🤖',
+            'default': '⚙️'
+        };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            setupDropZone();
+            setupFileInput();
+        });
+
+        // Drop zone setup
+        function setupDropZone() {
+            const dropZone = document.getElementById('dropZone');
+            const fileInput = document.getElementById('fileInput');
+
+            dropZone.addEventListener('click', () => fileInput.click());
+
+            dropZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+
+            dropZone.addEventListener('dragleave', () => {
+                dropZone.classList.remove('dragover');
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+                const file = e.dataTransfer.files[0];
+                if (file) handleFile(file);
+            });
+        }
+
+        // File input setup
+        function setupFileInput() {
+            const fileInput = document.getElementById('fileInput');
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) handleFile(file);
+            });
+        }
+
+        // Handle file
+        function handleFile(file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('jsonInput').value = e.target.result;
+                visualize();
+            };
+            reader.readAsText(file);
+        }
+
+        // Format JSON
+        function formatJson() {
+            const input = document.getElementById('jsonInput');
+            try {
+                const json = JSON.parse(input.value);
+                input.value = JSON.stringify(json, null, 2);
+            } catch (e) {
+                showError('Invalid JSON format');
+            }
+        }
+
+        // Main visualize function
+        function visualize() {
+            const input = document.getElementById('jsonInput').value.trim();
+            if (!input) {
+                showError('Please paste n8n workflow JSON');
+                return;
+            }
+
+            try {
+                workflowData = JSON.parse(input);
+                nodes = workflowData.nodes || [];
+                connections = workflowData.connections || {};
+
+                analyzeWorkflow();
+                renderWorkflow();
+                renderDetails();
+            } catch (e) {
+                showError('Invalid JSON: ' + e.message);
+            }
+        }
+
+        // Analyze workflow for issues
+        function analyzeWorkflow() {
+            issues = [];
+
+            nodes.forEach((node, index) => {
+                // Check for missing error handling
+                if (isActionNode(node) && !hasErrorHandling(node)) {
+                    issues.push({
+                        type: 'warning',
+                        nodeId: node.id || index,
+                        nodeName: node.name,
+                        title: 'Missing Error Handling',
+                        description: `Node "${node.name}" has no error handling configured. Consider adding error outputs.`
+                    });
+                }
+
+                // Check for disabled nodes
+                if (node.disabled) {
+                    issues.push({
+                        type: 'info',
+                        nodeId: node.id || index,
+                        nodeName: node.name,
+                        title: 'Disabled Node',
+                        description: `Node "${node.name}" is currently disabled.`
+                    });
+                }
+
+                // Check for unconnected nodes
+                if (!isNodeConnected(node)) {
+                    issues.push({
+                        type: 'warning',
+                        nodeId: node.id || index,
+                        nodeName: node.name,
+                        title: 'Unconnected Node',
+                        description: `Node "${node.name}" is not connected to the workflow.`
+                    });
+                }
+
+                // Check for missing credentials
+                if (node.credentials && !node.credentials.length) {
+                    issues.push({
+                        type: 'error',
+                        nodeId: node.id || index,
+                        nodeName: node.name,
+                        title: 'Missing Credentials',
+                        description: `Node "${node.name}" requires credentials but none are configured.`
+                    });
+                }
+            });
+
+            // Check for multiple triggers
+            const triggers = nodes.filter(n => isTriggerNode(n));
+            if (triggers.length > 1) {
+                issues.push({
+                    type: 'warning',
+                    nodeId: null,
+                    nodeName: 'Workflow',
+                    title: 'Multiple Triggers',
+                    description: 'Workflow has multiple trigger nodes which may cause unexpected behavior.'
+                });
+            }
+
+            // Check for no triggers
+            if (triggers.length === 0) {
+                issues.push({
+                    type: 'error',
+                    nodeId: null,
+                    nodeName: 'Workflow',
+                    title: 'No Trigger Node',
+                    description: 'Workflow has no trigger node. Add one to start the workflow.'
+                });
+            }
+        }
+
+        // Check if node is action type
+        function isActionNode(node) {
+            const type = node.type?.toLowerCase() || '';
+            return !isTriggerNode(node) &&
+                   (type.includes('http') || type.includes('request') ||
+                    type.includes('send') || type.includes('email'));
+        }
+
+        // Check if node is trigger
+        function isTriggerNode(node) {
+            const type = node.type?.toLowerCase() || '';
+            return type.includes('trigger') || type.includes('webhook') ||
+                   type.includes('schedule') || type.includes('manual') ||
+                   type.includes('start');
+        }
+
+        // Check for error handling
+        function hasErrorHandling(node) {
+            return node.onError || node.continueOnFail ||
+                   (node.parameters && node.parameters.onError);
+        }
+
+        // Check if node is connected
+        function isNodeConnected(node) {
+            const nodeName = node.name;
+
+            // Check if node has incoming connections
+            for (const [source, targets] of Object.entries(connections)) {
+                for (const [output, targetsList] of Object.entries(targets)) {
+                    for (const target of targetsList) {
+                        if (target.node === nodeName) return true;
+                    }
+                }
+            }
+
+            // Check if node has outgoing connections
+            if (connections[nodeName]) return true;
+
+            // Check if it's the only node or a trigger
+            if (nodes.length === 1 || isTriggerNode(node)) return true;
+
+            return false;
+        }
+
+        // Get node category
+        function getNodeCategory(node) {
+            const type = (node.type || '').toLowerCase();
+
+            for (const [category, keywords] of Object.entries(nodeCategories)) {
+                for (const keyword of keywords) {
+                    if (type.includes(keyword.toLowerCase())) {
+                        return category;
+                    }
+                }
+            }
+            return 'action';
+        }
+
+        // Get node icon
+        function getNodeIcon(node) {
+            const type = node.type || '';
+            return nodeIcons[type] || nodeIcons['default'];
+        }
+
+        // Render workflow
+        function renderWorkflow() {
+            const container = document.getElementById('workflowContainer');
+            const svgLayer = document.getElementById('svgLayer');
+            const emptyState = document.getElementById('emptyState');
+
+            if (nodes.length === 0) {
+                emptyState.style.display = 'flex';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+
+            // Clear existing nodes (keep svg)
+            container.querySelectorAll('.node').forEach(n => n.remove());
+            svgLayer.innerHTML = '';
+
+            // Calculate positions
+            calculatePositions();
+
+            // Render nodes
+            nodes.forEach((node, index) => {
+                const nodeEl = createNodeElement(node, index);
+                container.appendChild(nodeEl);
+            });
+
+            // Render connections
+            renderConnections();
+        }
+
+        // Calculate node positions
+        function calculatePositions() {
+            const levelMap = new Map();
+            const visited = new Set();
+
+            // Find trigger nodes (start nodes)
+            const triggers = nodes.filter(n => isTriggerNode(n));
+
+            // BFS to assign levels
+            function assignLevel(nodeName, level) {
+                if (visited.has(nodeName)) return;
+                visited.add(nodeName);
+
+                if (!levelMap.has(level)) {
+                    levelMap.set(level, []);
+                }
+                levelMap.get(level).push(nodeName);
+
+                // Find outgoing connections
+                const nodeConnections = connections[nodeName];
+                if (nodeConnections) {
+                    for (const [output, targets] of Object.entries(nodeConnections)) {
+                        for (const target of targets) {
+                            assignLevel(target.node, level + 1);
+                        }
+                    }
+                }
+            }
+
+            // Start from triggers
+            triggers.forEach(t => assignLevel(t.name, 0));
+
+            // Handle unconnected nodes
+            nodes.forEach(node => {
+                if (!visited.has(node.name)) {
+                    assignLevel(node.name, 0);
+                }
+            });
+
+            // Assign positions
+            const nodeWidth = 220;
+            const nodeHeight = 100;
+            const horizontalGap = 100;
+            const verticalGap = 40;
+            const startX = 60;
+            const startY = 60;
+
+            levelMap.forEach((nodesAtLevel, level) => {
+                nodesAtLevel.forEach((nodeName, indexInLevel) => {
+                    const node = nodes.find(n => n.name === nodeName);
+                    if (node) {
+                        // Use existing position or calculate new
+                        if (node.position && Array.isArray(node.position)) {
+                            nodePositions[nodeName] = {
+                                x: node.position[0],
+                                y: node.position[1]
+                            };
+                        } else {
+                            const totalHeight = nodesAtLevel.length * (nodeHeight + verticalGap) - verticalGap;
+                            const startYLevel = startY + (Math.max(...Array.from(levelMap.keys())) * (nodeHeight + verticalGap) - totalHeight) / 2;
+
+                            nodePositions[nodeName] = {
+                                x: startX + level * (nodeWidth + horizontalGap),
+                                y: startYLevel + indexInLevel * (nodeHeight + verticalGap)
+                            };
+                        }
+                    }
+                });
+            });
+        }
+
+        // Create node element
+        function createNodeElement(node, index) {
+            const nodeEl = document.createElement('div');
+            const category = getNodeCategory(node);
+            const icon = getNodeIcon(node);
+            const pos = nodePositions[node.name] || { x: 100, y: 100 + index * 120 };
+            const nodeIssues = issues.filter(i => i.nodeId === (node.id || index));
+
+            nodeEl.className = `node ${category}`;
+            if (nodeIssues.length > 0) {
+                nodeEl.classList.add(nodeIssues.some(i => i.type === 'error') ? 'has-error' : 'has-issue');
+            }
+
+            nodeEl.style.left = pos.x + 'px';
+            nodeEl.style.top = pos.y + 'px';
+            nodeEl.dataset.nodeId = node.id || index;
+            nodeEl.dataset.nodeName = node.name;
+
+            nodeEl.innerHTML = `
+                <div class="node-type-indicator"></div>
+                ${nodeIssues.length > 0 ? `<div class="issue-badge">${nodeIssues.length}</div>` : ''}
+                <div class="node-header">
+                    <div class="node-icon ${getIconClass(node)}">${icon}</div>
+                    <div>
+                        <div class="node-title">${escapeHtml(node.name)}</div>
+                        <div class="node-type">${getNodeTypeName(node.type)}</div>
+                    </div>
+                </div>
+                <div class="node-ports">
+                    <div class="port input" title="Input"></div>
+                    <div class="port output" title="Output"></div>
+                </div>
+            `;
+
+            nodeEl.addEventListener('click', () => selectNode(node, index));
+
+            return nodeEl;
+        }
+
+        // Get icon class based on node type
+        function getIconClass(node) {
+            const type = (node.type || '').toLowerCase();
+            if (type.includes('webhook')) return 'webhook';
+            if (type.includes('http')) return 'http';
+            if (type.includes('code') || type.includes('function')) return 'code';
+            if (type.includes('set')) return 'set';
+            if (type.includes('if') || type.includes('switch')) return 'if';
+            return 'default';
+        }
+
+        // Get simplified node type name
+        function getNodeTypeName(type) {
+            if (!type) return 'Unknown';
+            const parts = type.split('.');
+            return parts[parts.length - 1] || type;
+        }
+
+        // Render connections
+        function renderConnections() {
+            const svgLayer = document.getElementById('svgLayer');
+            svgLayer.innerHTML = '';
+
+            // Calculate bounds
+            let maxX = 0, maxY = 0;
+            Object.values(nodePositions).forEach(pos => {
+                maxX = Math.max(maxX, pos.x + 220);
+                maxY = Math.max(maxY, pos.y + 100);
+            });
+
+            svgLayer.setAttribute('width', maxX + 100);
+            svgLayer.setAttribute('height', maxY + 100);
+
+            // Draw connections
+            for (const [sourceName, targets] of Object.entries(connections)) {
+                for (const [outputName, targetList] of Object.entries(targets)) {
+                    targetList.forEach(target => {
+                        const sourcePos = nodePositions[sourceName];
+                        const targetPos = nodePositions[target.node];
+
+                        if (sourcePos && targetPos) {
+                            const path = createConnectionPath(sourcePos, targetPos);
+                            svgLayer.appendChild(path);
+                        }
+                    });
+                }
+            }
+        }
+
+        // Create connection path
+        function createConnectionPath(source, target) {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+
+            const startX = source.x + 200;
+            const startY = source.y + 50;
+            const endX = target.x;
+            const endY = target.y + 50;
+
+            const midX = (startX + endX) / 2;
+
+            const d = `M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`;
+
+            path.setAttribute('d', d);
+            path.classList.add('connection-line');
+
+            return path;
+        }
+
+        // Select node
+        function selectNode(node, index) {
+            // Deselect previous
+            document.querySelectorAll('.node.selected').forEach(n => n.classList.remove('selected'));
+
+            // Select current
+            const nodeEl = document.querySelector(`[data-node-id="${node.id || index}"]`);
+            if (nodeEl) nodeEl.classList.add('selected');
+
+            selectedNode = { node, index };
+            renderNodeDetails(node, index);
+        }
+
+        // Render details panel
+        function renderDetails() {
+            const content = document.getElementById('detailsContent');
+
+            const html = `
+                <div class="detail-section">
+                    <h4>Statistics</h4>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-value">${nodes.length}</div>
+                            <div class="stat-label">Total Nodes</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">${Object.keys(connections).length}</div>
+                            <div class="stat-label">Connections</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">${nodes.filter(n => isTriggerNode(n)).length}</div>
+                            <div class="stat-label">Triggers</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">${issues.length}</div>
+                            <div class="stat-label">Issues</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h4>Issues & Warnings (${issues.length})</h4>
+                    <div class="issues-list">
+                        ${issues.length === 0 ?
+                            '<div class="issue-item"><div class="issue-item-title">✅ No issues found</div></div>' :
+                            issues.map(issue => `
+                                <div class="issue-item ${issue.type === 'error' ? 'error' : ''}" onclick="highlightNode('${issue.nodeId}')">
+                                    <div class="issue-item-title">${getIssueIcon(issue.type)} ${issue.title}</div>
+                                    <div class="issue-item-desc">${issue.description}</div>
+                                </div>
+                            `).join('')
+                        }
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h4>Node Types</h4>
+                    ${renderNodeTypeStats()}
+                </div>
+            `;
+
+            content.innerHTML = html;
+        }
+
+        // Render node details
+        function renderNodeDetails(node, index) {
+            const content = document.getElementById('detailsContent');
+            const nodeIssues = issues.filter(i => i.nodeId === (node.id || index));
+
+            const html = `
+                <div class="detail-section">
+                    <h4>Selected Node</h4>
+                    <div class="detail-item">
+                        <label>Name</label>
+                        <span>${escapeHtml(node.name)}</span>
+                    </div>
+                    <div class="detail-item">
+                        <label>Type</label>
+                        <span>${escapeHtml(node.type || 'Unknown')}</span>
+                    </div>
+                    <div class="detail-item">
+                        <label>Category</label>
+                        <span style="text-transform: capitalize;">${getNodeCategory(node)}</span>
+                    </div>
+                    ${node.parameters ? `
+                        <div class="detail-item">
+                            <label>Parameters</label>
+                            <span><pre style="margin: 0; font-size: 0.75rem; white-space: pre-wrap;">${escapeHtml(JSON.stringify(node.parameters, null, 2))}</pre></span>
+                        </div>
+                    ` : ''}
+                </div>
+
+                ${nodeIssues.length > 0 ? `
+                    <div class="detail-section">
+                        <h4>Issues (${nodeIssues.length})</h4>
+                        ${nodeIssues.map(issue => `
+                            <div class="issue-item ${issue.type === 'error' ? 'error' : ''}">
+                                <div class="issue-item-title">${getIssueIcon(issue.type)} ${issue.title}</div>
+                                <div class="issue-item-desc">${issue.description}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : ''}
+
+                <div class="detail-section">
+                    <h4>Statistics</h4>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-value">${nodes.length}</div>
+                            <div class="stat-label">Total Nodes</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value">${issues.length}</div>
+                            <div class="stat-label">Issues</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            content.innerHTML = html;
+        }
+
+        // Render node type stats
+        function renderNodeTypeStats() {
+            const typeCount = {};
+            nodes.forEach(node => {
+                const category = getNodeCategory(node);
+                typeCount[category] = (typeCount[category] || 0) + 1;
+            });
+
+            return Object.entries(typeCount).map(([type, count]) => `
+                <div class="detail-item">
+                    <label style="text-transform: capitalize;">${type}</label>
+                    <span>${count} node${count !== 1 ? 's' : ''}</span>
+                </div>
+            `).join('');
+        }
+
+        // Get issue icon
+        function getIssueIcon(type) {
+            switch (type) {
+                case 'error': return '❌';
+                case 'warning': return '⚠️';
+                case 'info': return 'ℹ️';
+                default: return '📌';
+            }
+        }
+
+        // Highlight node
+        function highlightNode(nodeId) {
+            const nodeEl = document.querySelector(`[data-node-id="${nodeId}"]`);
+            if (nodeEl) {
+                nodeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                nodeEl.classList.add('selected');
+                setTimeout(() => nodeEl.classList.remove('selected'), 2000);
+            }
+        }
+
+        // Zoom functions
+        function zoomIn() {
+            zoom = Math.min(zoom + 0.1, 2);
+            applyZoom();
+        }
+
+        function zoomOut() {
+            zoom = Math.max(zoom - 0.1, 0.3);
+            applyZoom();
+        }
+
+        function resetZoom() {
+            zoom = 1;
+            applyZoom();
+        }
+
+        function applyZoom() {
+            const container = document.getElementById('workflowContainer');
+            container.style.transform = `scale(${zoom})`;
+            container.style.transformOrigin = 'top left';
+            document.getElementById('zoomLevel').textContent = Math.round(zoom * 100) + '%';
+        }
+
+        // Load sample workflow
+        function loadSampleWorkflow() {
+            const sampleWorkflow = {
+                "name": "Sample Workflow",
+                "nodes": [
+                    {
+                        "id": "1",
+                        "name": "Webhook Trigger",
+                        "type": "n8n-nodes-base.webhook",
+                        "typeVersion": 1,
+                        "position": [250, 300],
+                        "parameters": {
+                            "httpMethod": "POST",
+                            "path": "webhook"
+                        }
+                    },
+                    {
+                        "id": "2",
+                        "name": "Process Data",
+                        "type": "n8n-nodes-base.code",
+                        "typeVersion": 2,
+                        "position": [500, 300],
+                        "parameters": {
+                            "jsCode": "return items.map(item => item.json);"
+                        }
+                    },
+                    {
+                        "id": "3",
+                        "name": "Check Condition",
+                        "type": "n8n-nodes-base.if",
+                        "typeVersion": 1,
+                        "position": [750, 300],
+                        "parameters": {
+                            "conditions": {
+                                "string": [
+                                    {
+                                        "value1": "={{$json.status}}",
+                                        "value2": "active"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    {
+                        "id": "4",
+                        "name": "HTTP Request",
+                        "type": "n8n-nodes-base.httpRequest",
+                        "typeVersion": 4.1,
+                        "position": [1000, 200],
+                        "parameters": {
+                            "url": "https://api.example.com/data",
+                            "method": "GET"
+                        }
+                    },
+                    {
+                        "id": "5",
+                        "name": "Send Notification",
+                        "type": "n8n-nodes-base.slack",
+                        "typeVersion": 1,
+                        "position": [1000, 400],
+                        "parameters": {
+                            "channel": "#notifications"
+                        }
+                    },
+                    {
+                        "id": "6",
+                        "name": "Set Variables",
+                        "type": "n8n-nodes-base.set",
+                        "typeVersion": 2,
+                        "position": [1250, 300],
+                        "parameters": {
+                            "values": {
+                                "string": [
+                                    {
+                                        "name": "processed",
+                                        "value": "true"
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                ],
+                "connections": {
+                    "Webhook Trigger": {
+                        "main": [
+                            [
+                                {
+                                    "node": "Process Data",
+                                    "type": "main",
+                                    "index": 0
+                                }
+                            ]
+                        ]
+                    },
+                    "Process Data": {
+                        "main": [
+                            [
+                                {
+                                    "node": "Check Condition",
+                                    "type": "main",
+                                    "index": 0
+                                }
+                            ]
+                        ]
+                    },
+                    "Check Condition": {
+                        "main": [
+                            [
+                                {
+                                    "node": "HTTP Request",
+                                    "type": "main",
+                                    "index": 0
+                                }
+                            ],
+                            [
+                                {
+                                    "node": "Send Notification",
+                                    "type": "main",
+                                    "index": 0
+                                }
+                            ]
+                        ]
+                    },
+                    "HTTP Request": {
+                        "main": [
+                            [
+                                {
+                                    "node": "Set Variables",
+                                    "type": "main",
+                                    "index": 0
+                                }
+                            ]
+                        ]
+                    },
+                    "Send Notification": {
+                        "main": [
+                            [
+                                {
+                                    "node": "Set Variables",
+                                    "type": "main",
+                                    "index": 0
+                                }
+                            ]
+                        ]
+                    }
+                }
+            };
+
+            document.getElementById('jsonInput').value = JSON.stringify(sampleWorkflow, null, 2);
+            visualize();
+        }
+
+        // Export visualization as PNG
+        function exportVisualization() {
+            const container = document.getElementById('workflowContainer');
+
+            // Use html2canvas if available, otherwise show alert
+            if (typeof html2canvas !== 'undefined') {
+                html2canvas(container).then(canvas => {
+                    const link = document.createElement('a');
+                    link.download = 'n8n-workflow.png';
+                    link.href = canvas.toDataURL();
+                    link.click();
+                });
+            } else {
+                alert('Export feature requires html2canvas library. For now, use browser screenshot (Ctrl+Shift+S in Chrome).');
+            }
+        }
+
+        // Clear all
+        function clearAll() {
+            document.getElementById('jsonInput').value = '';
+            document.getElementById('workflowContainer').querySelectorAll('.node').forEach(n => n.remove());
+            document.getElementById('svgLayer').innerHTML = '';
+            document.getElementById('emptyState').style.display = 'flex';
+            document.getElementById('detailsContent').innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">📈</div>
+                    <h3>No Data</h3>
+                    <p>Visualize a workflow to see details</p>
+                </div>
+            `;
+            workflowData = null;
+            nodes = [];
+            connections = [];
+            issues = [];
+            nodePositions = {};
+        }
+
+        // Show error
+        function showError(message) {
+            alert(message);
+        }
+
+        // Escape HTML
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
